@@ -1,0 +1,85 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demo-app-ingress
+  namespace: demo-app
+  labels:
+    app.kubernetes.io/name: demo-app-ingress
+    app.kubernetes.io/part-of: demo-application
+  annotations:
+    # ─── NGINX Ingress Controller annotations ───────────────
+
+    # ── cert-manager: auto-provision self-signed TLS cert ──
+    cert-manager.io/cluster-issuer: "selfsigned-issuer"
+
+    # ── SSL / HSTS ──
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/hsts: "true"
+    nginx.ingress.kubernetes.io/hsts-max-age: "31536000"       # 1 year
+    nginx.ingress.kubernetes.io/hsts-include-subdomains: "true"
+
+    # ── Rate limiting ──
+    nginx.ingress.kubernetes.io/limit-rps: "20"                # 20 requests/sec per client IP
+    nginx.ingress.kubernetes.io/limit-connections: "10"         # max 10 concurrent connections per IP
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
+
+    # ── Proxy timeouts ──
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "30"
+
+    # ── Request body ──
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+
+    # ── Security headers ──
+    # NOTE: configuration-snippet is disabled by your ingress admin.
+    # To add response headers globally, edit the ingress-nginx ConfigMap:
+    #   kubectl edit configmap ingress-nginx-controller -n ingress-nginx
+    # and add:
+    #   data:
+    #     add-headers: "demo-app/custom-response-headers"
+    # Then create a ConfigMap "custom-response-headers" in demo-app namespace
+    # with your headers (X-Content-Type-Options, X-Frame-Options, CSP, etc.)
+
+    # ── WAF / ModSecurity (OWASP Top 10 protection) ──
+    nginx.ingress.kubernetes.io/enable-modsecurity: "true"
+    nginx.ingress.kubernetes.io/enable-owasp-core-rules: "true"
+
+    # ── Custom error pages ──
+    nginx.ingress.kubernetes.io/custom-http-errors: "502,503,504"
+
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:    # no host rule = matches any hostname / IP address
+        paths:
+          # ── Frontend: serves the static UI ──
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+
+          # ── Backend API: proxied directly by Ingress ──
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 5000
+
+  # ── TLS termination (self-signed via cert-manager) ──
+  # cert-manager will auto-create the secret "demo-app-tls"
+  tls:
+    - secretName: demo-app-tls
+
+  # ── When you get a real domain, switch to Let's Encrypt: ──
+  # 1. Change annotation cert-manager.io/cluster-issuer to "letsencrypt-prod"
+  # 2. Add hosts to the tls block:
+  #    tls:
+  #      - hosts:
+  #          - demo-app.yourdomain.com
+  #        secretName: demo-app-tls

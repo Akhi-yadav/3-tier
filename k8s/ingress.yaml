@@ -1,0 +1,41 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demo-app-ingress
+  namespace: demo-app
+  annotations:
+    # ─── NGINX Ingress Controller annotations ───
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"   # set to "true" after adding TLS
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+spec:
+  ingressClassName: nginx          # matches the NGINX Ingress Controller class
+  rules:
+    - http:    # no host rule = matches any hostname / IP address
+        paths:
+          # ── Frontend: serves the static UI ──
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+
+          # ── Backend API: proxied directly by Ingress ──
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 5000
+
+  # ── (Optional) TLS termination ──
+  # Uncomment below after creating a TLS secret:
+  #   kubectl create secret tls demo-app-tls \
+  #     --cert=tls.crt --key=tls.key -n demo-app
+  #
+  # tls:
+  #   - hosts:
+  #       - demo-app.example.com
+  #     secretName: demo-app-tls

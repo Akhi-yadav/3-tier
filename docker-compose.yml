@@ -1,0 +1,24 @@
+services:
+
+  # ── Tier 2: Backend API ───────────────────────
+  backend:
+    image: akhilnimmala446/backend:v3
+    container_name: demo-backend
+    restart: always
+    environment:
+      DB_SERVER: ${DB_SERVER}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5000:5000"
+
+  # ── Tier 1: Frontend (Nginx) ──────────────────
+  frontend:
+    image: akhilnimmala446/frontend:v1
+    container_name: demo-frontend
+    restart: always
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend

@@ -1,0 +1,53 @@
+# ──────────────────────────────────────────────────────────────
+# cert-manager ClusterIssuers
+#
+# Prerequisites:
+#   kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+#   kubectl wait --for=condition=Available -n cert-manager deployment --all --timeout=120s
+#
+# This file provides:
+#   1. Self-signed issuer  → works locally without a domain
+#   2. Let's Encrypt prod  → uncomment when you have a real domain
+# ──────────────────────────────────────────────────────────────
+
+# ── Self-signed issuer (for local / dev / no-domain setups) ──
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-issuer
+spec:
+  selfSigned: {}
+
+---
+# ── Let's Encrypt Production (uncomment when you have a real domain) ──
+# apiVersion: cert-manager.io/v1
+# kind: ClusterIssuer
+# metadata:
+#   name: letsencrypt-prod
+# spec:
+#   acme:
+#     server: https://acme-v02.api.letsencrypt.org/directory
+#     email: your-email@example.com          # ← replace with your email
+#     privateKeySecretRef:
+#       name: letsencrypt-prod-account-key
+#     solvers:
+#       - http01:
+#           ingress:
+#             class: nginx
+
+---
+# ── Let's Encrypt Staging (for testing, avoids rate limits) ──
+# apiVersion: cert-manager.io/v1
+# kind: ClusterIssuer
+# metadata:
+#   name: letsencrypt-staging
+# spec:
+#   acme:
+#     server: https://acme-staging-v02.api.letsencrypt.org/directory
+#     email: your-email@example.com          # ← replace with your email
+#     privateKeySecretRef:
+#       name: letsencrypt-staging-account-key
+#     solvers:
+#       - http01:
+#           ingress:
+#             class: nginx

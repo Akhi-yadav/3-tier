@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3-Tier Demo App</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            padding: 40px 16px;
+        }
+
+        .container { width: 100%; max-width: 640px; }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 24px;
+            color: #1a73e8;
+        }
+
+        /* ── Form ─────────────────────────────── */
+        .card {
+            background: #fff;
+            border-radius: 10px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.1);
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 14px;
+            transition: border .2s;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+        }
+
+        textarea { resize: vertical; min-height: 90px; }
+
+        button {
+            background: #1a73e8;
+            color: #fff;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background .2s;
+        }
+
+        button:hover { background: #1558b0; }
+
+        .msg {
+            margin-top: 10px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .msg.ok  { color: green; }
+        .msg.err { color: red;   }
+
+        /* ── Entries list ─────────────────────── */
+        h2 { margin-bottom: 14px; color: #444; }
+
+        .entry {
+            border-bottom: 1px solid #eee;
+            padding: 12px 0;
+        }
+
+        .entry:last-child { border-bottom: none; }
+
+        .entry-title {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .entry-content {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        .entry-date {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .empty {
+            text-align: center;
+            color: #999;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 3-Tier Demo App</h1>
+
+        <!-- ── Write form ──────────────────── -->
+        <div class="card">
+            <form id="entryForm">
+                <label for="title">Title</label>
+                <input type="text" id="title" placeholder="Enter a title" required />
+
+                <label for="content">Content</label>
+                <textarea id="content" placeholder="Write something..." required></textarea>
+
+                <button type="submit">Submit</button>
+            </form>
+            <div id="formMsg" class="msg"></div>
+        </div>
+
+        <!-- ── Recent entries ──────────────── -->
+        <div class="card">
+            <h2>Recent 5 Entries</h2>
+            <div id="entries"><p class="empty">Loading...</p></div>
+        </div>
+    </div>
+
+    <script>
+        const API = "/api";   // nginx proxies /api → backend:5000
+
+        // ── Fetch & render recent entries ──
+        async function loadEntries() {
+            const box = document.getElementById("entries");
+            try {
+                const res  = await fetch(`${API}/entries`);
+                const data = await res.json();
+
+                if (data.length === 0) {
+                    box.innerHTML = '<p class="empty">No entries yet. Add one above!</p>';
+                    return;
+                }
+
+                box.innerHTML = data.map(e => `
+                    <div class="entry">
+                        <div class="entry-title">${esc(e.title)}</div>
+                        <div class="entry-content">${esc(e.content)}</div>
+                        <div class="entry-date">${e.created_at}</div>
+                    </div>
+                `).join("");
+            } catch {
+                box.innerHTML = '<p class="empty">⚠️ Could not reach backend.</p>';
+            }
+        }
+
+        // ── Submit new entry ──
+        document.getElementById("entryForm").addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            const msg = document.getElementById("formMsg");
+            const title   = document.getElementById("title").value.trim();
+            const content = document.getElementById("content").value.trim();
+
+            try {
+                const res = await fetch(`${API}/entries`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ title, content })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    msg.textContent = "✅ " + data.message;
+                    msg.className   = "msg ok";
+                    document.getElementById("entryForm").reset();
+                    loadEntries();
+                } else {
+                    msg.textContent = "❌ " + (data.error || "Server error");
+                    msg.className   = "msg err";
+                }
+            } catch {
+                msg.textContent = "❌ Could not reach backend.";
+                msg.className   = "msg err";
+            }
+        });
+
+        // escape HTML
+        function esc(s) {
+            const d = document.createElement("div");
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        // initial load
+        loadEntries();
+    </script>
+</body>
+</html>

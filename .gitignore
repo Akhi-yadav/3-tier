@@ -1,0 +1,4 @@
+
+argocd.exe
+*.exe
+.env
